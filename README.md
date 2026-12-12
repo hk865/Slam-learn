@@ -1,6 +1,6 @@
 # LiDAR 与多模态 SLAM：从几何直觉到统一优化
 
-这是一本模块化的 SLAM 教材，面向具备基础线性代数与微积分知识的工科读者，从零建立直觉并推导公式。全书共五卷 18 章 58 节，不采用“公式查表”的写法：每一节从一个真实的物理困境或工程异常出发，用文字叙述逐步引出公式，并配有可直接执行的纯 NumPy 数值验证实验。
+这是一本模块化的 SLAM 教材，面向具备基础线性代数与微积分知识的工科读者，从零建立直觉并推导公式。全书共五卷 18 章 59 节，不采用“公式查表”的写法：每一节从一个真实的物理困境或工程异常出发，用文字叙述逐步引出公式，并配有可直接执行的纯 NumPy 数值验证实验。
 
 本页依次说明全书围绕的目标函数与三条主线、三条阅读路线、全书目录，以及附录与验证脚本的位置。
 
@@ -18,6 +18,21 @@ $$\min_{\mathcal{X},\,\mathcal{M}} \sum_{i,k} w_{ik}\,\rho\!\left(\|r_{ik}(\math
 2. **退化是算法演进的路标**：点到点匹配消除不了激光稀疏线束的跨线假拉力，由此出现了点到面；点到面释放了切向约束，又带来了长廊与空旷平地的切向退化；高噪声虚假满秩与移动横板误通过门控，使系统需要借助 IMU 重力先验、地面与轮足本体先验；在低度长坡道上，地面先验反而损害高程估计，于是走廊纵向与几何纹理的补全交给了相机与紧耦合 LIVO。每一次算法演进，针对的都是前一代暴露出来的退化。
 3. **Map 是前后端共同的结构枢纽**：后端回环与全局 BA 并不是与前端无关的独立模块，回环可以理解为“基于历史静态 Map 的、非连续的、全局化的前端匹配”。Map 也不只是只读的近邻缓存，它存储的是特征统计量与优化中间值，包括法向、协方差、10 标量充分统计量、置信度状态与关键帧归属。特征与先验决定了 Map 如何存储、分桶与增删改，也决定了后端重优化之后整张地图能否一致地重投影更新。
 
+先看一帧数据怎样变成下一帧的匹配依据。第 2 章的[统一观测函数](./vol1_foundations/ch02_kinematics_and_lie_algebra/05_unified_observations.md)把每条输入写成可以复算的残差。
+
+```mermaid
+flowchart TD
+    S["点云、图像、IMU 与轮速"] --> A["对齐时间，预测位姿"]
+    A --> C["查找对应，构造残差"]
+    M["局部地图"] --> C
+    C --> U["更新当前状态"]
+    G["可用的卫星定位观测"] --> U
+    U --> M
+    U --> K["保存关键帧与观测归属"]
+    K --> P["重访验证与历史优化"]
+    P -->|重建受影响的区域| M
+```
+
 这三条主线决定了全书的章节安排。下一部分按读者背景给出三条阅读路线。
 
 ---
@@ -34,7 +49,7 @@ $$\min_{\mathcal{X},\,\mathcal{M}} \sum_{i,k} w_{ik}\,\rho\!\left(\|r_{ik}(\math
 
 ---
 
-## 三、全书总目录（五卷 18 章 58 节）
+## 三、全书总目录（五卷 18 章 59 节）
 
 目录按卷列出全部章节，每卷标题后注明对应的文件夹。
 
@@ -44,11 +59,12 @@ $$\min_{\mathcal{X},\,\mathcal{M}} \sum_{i,k} w_{ik}\,\rho\!\left(\|r_{ik}(\math
   - [1.1 传感器各自看见什么：观测参数、状态向量与统一残差母式](./vol1_foundations/ch01_slam_overview/01_sensors_states_and_objective.md)
   - [1.2 第一性原理：符合假设的是增益，其余皆为噪声，以及退化路标](./vol1_foundations/ch01_slam_overview/02_signal_vs_noise_and_degeneracy.md)
   - [1.3 前端、Map 与后端的统一视角，以及评测尺子](./vol1_foundations/ch01_slam_overview/03_frontend_map_backend_and_metrics.md)
-- **第 2 章　三维刚体运动与李群、李代数从零入门**
+- **第 2 章　三维刚体运动、李群与李代数入门及统一观测函数**
   - [2.1 为什么三维旋转不能直接相加：SO(3) 几何直觉与反对称矩阵](./vol1_foundations/ch02_kinematics_and_lie_algebra/01_why_rotations_cannot_be_added.md)
   - [2.2 李代数 so(3)/se(3)、指数对数映射与罗德里格斯公式完整推导](./vol1_foundations/ch02_kinematics_and_lie_algebra/02_exp_log_and_rodrigues.md)
   - [2.3 流形微积分：左右扰动、伴随矩阵与右雅可比 Jr](./vol1_foundations/ch02_kinematics_and_lie_algebra/03_perturbation_and_right_jacobian.md)
   - [2.4 刚体与 IMU 连续时间运动学：重力、零偏与复合流形状态](./vol1_foundations/ch02_kinematics_and_lie_algebra/04_imu_kinematics_and_state_manifold.md)
+  - [2.5 统一观测函数：ICP、双目、VIO、GPS、RTK 与轮速计](./vol1_foundations/ch02_kinematics_and_lie_algebra/05_unified_observations.md)
 - **第 3 章　非线性最小二乘与信息矩阵的物理直觉**
   - [3.1 弹簧网络直觉：高斯-牛顿法与 LM 阻尼逐步推导](./vol1_foundations/ch03_nonlinear_least_squares/01_spring_network_and_gauss_newton.md)
   - [3.2 信息矩阵 H = J^T W J：特征值、零空间与几何退化](./vol1_foundations/ch03_nonlinear_least_squares/02_information_matrix_and_degeneracy.md)
@@ -142,3 +158,11 @@ $$\min_{\mathcal{X},\,\mathcal{M}} \sum_{i,k} w_{ik}\,\rho\!\left(\|r_{ik}(\math
 ```bash
 python3 verify/run_all.py
 ```
+
+其中 `verify/observe.py` 和 `verify/check_sensors.py` 对应 §2.5，分别复算视觉与惯性、卫星与车轮的观测。`verify/check_estimation.py`、`verify/check_matching.py`、`verify/check_map.py` 检查滤波与因子图、几何匹配和地图优化中的公式。它们均由 `run_all.py` 调用。
+
+### 插图与离线阅读
+
+- 拓扑与流程图使用 Mermaid。直接阅读 Markdown 时可由支持 Mermaid 的阅读器绘制。离线 HTML 将书中用到的流程图语法转换为 SVG，点图可放大。
+- 几何图由 `figures/draw_*.py` 生成，需安装 NumPy、Matplotlib 和中文字体。双目参考视差、标定及出处见 [data/SOURCE.txt](data/SOURCE.txt)。停车场图使用 [DCReg 第 1976 帧](https://github.com/JokerJohn/DCReg/tree/8ce8451b15491a4bbe17cf85ab02a8bed6696861/DCReg/data/Parking-Lot-example)。重绘时将该目录中的 PCD 和位姿文本放在同一文件夹，运行 `python3 figures/draw_parking.py 数据目录`。其余绘图脚本不需要额外数据。
+- 重建单文件读本可在根目录运行 `python3 render.py`，依赖 Python 3.10+、markdown-it-py 3、Node.js、Graphviz 的 dot 命令和中文字体。读本默认打开 §2.5，左上角书名返回全书目录。

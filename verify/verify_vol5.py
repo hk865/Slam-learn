@@ -95,16 +95,18 @@ def verify_ch16() -> dict:
         dx = -np.linalg.solve(H_post, w * (J.T @ r))
         return round(float(dx[3] * 1000.0), 2), round(float(1000.0 * np.sqrt(P_post[3, 3])), 2), round(lam_trans_min, 2)
 
-    case_no_sem = [(p, n, 0.0) for p, n in bg_pts + parked_cars] + [(p, n, 0.20) for p, n in moving_car_front]
+    case_no_sem = [(p, n, 0.0) for p, n in bg_pts + parked_cars] + [(p, n, float(n @ (.20*ex))) for p, n in moving_car_front]
     shift_geom_mm, std_geom_mm, lam_geom = solve_case(case_no_sem)
 
     case_blind_sem = [(p, n, 0.0) for p, n in bg_pts]
     shift_blind_mm, std_blind_mm, lam_blind = solve_case(case_blind_sem)
 
+    # 策略 C 的输入已完成正确分类，本算例不验证在线检测器。
     case_joint = [(p, n, 0.0) for p, n in bg_pts + parked_cars]
     shift_joint_mm, std_joint_mm, lam_joint = solve_case(case_joint)
 
-    assert abs(shift_geom_mm) > 35.0
+    assert abs(shift_geom_mm + 39.99) < 0.01
+    assert solve_case([(p, -n, -r) for p,n,r in case_no_sem]) == solve_case(case_no_sem)
     assert lam_blind < 1e-6 and std_blind_mm > 199.0
     assert abs(shift_joint_mm) < 1e-6 and std_joint_mm < 5.0 and lam_joint > 1000.0
 

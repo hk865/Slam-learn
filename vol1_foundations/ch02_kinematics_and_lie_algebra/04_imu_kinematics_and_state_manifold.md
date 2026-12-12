@@ -1,4 +1,4 @@
-> 导航： [上一节：2.3 流形微积分与右雅可比](./03_perturbation_and_right_jacobian.md) | [全书目录](../../README.md) | [下一节：3.1 弹簧网络直觉：高斯-牛顿法与 LM 阻尼](../ch03_nonlinear_least_squares/01_spring_network_and_gauss_newton.md)
+> 导航： [上一节：2.3 流形微积分与右雅可比](./03_perturbation_and_right_jacobian.md) | [全书目录](../../README.md) | [下一节：2.5 统一观测函数](./05_unified_observations.md)
 
 # 2.4 刚体与 IMU 连续时间运动学：重力、零偏与复合流形状态
 
@@ -112,11 +112,11 @@ $$
 - $p_W \leftarrow p_W + \delta p$，$v_W \leftarrow v_W + \delta v$，$b_g \leftarrow b_g + \delta b_g$，$b_a \leftarrow b_a + \delta b_a$（在欧氏空间直接加）；
 - $g_W \leftarrow \exp([B_g\,\delta\theta_g]_\times)\,g_W$（为了把 2 维步长 $\delta\theta_g \in \mathbb{R}^2$ 映射到球面切空间，只需在当前重力矢量 $g_W$ 垂直的平面上取两个相互正交的单位向量排成基底矩阵 $B_g = [b_1, b_2] \in \mathbb{R}^{3\times 2}$——满足 $b_1^\top g_W = b_2^\top g_W = 0$ 且 $b_1^\top b_2 = 0$——乘出转轴后再用罗德里格斯旋转一下 $g_W$，既无万向锁，又能保证 $\|g_W\|_2 \equiv G$ 恒定不变）。
 
-至此，第 2 章完成了弯曲流形上的刚体运动学、求导规则与复合状态定义。下一章（第 3 章）将进入非线性最小二乘优化，结合“弹簧网络”的物理直觉推导高斯-牛顿法与 LM 阻尼，说明包含 $H = J^\top W J$ 与 $g = J^\top W r$ 的正规方程如何在流形切空间中迭代减小残差。
+至此，刚体运动学、求导规则与复合状态都已就位。给定一个候选状态，激光、相机、卫星接收机和车轮各自应该读到什么？下一节把这件事写成统一观测函数。
 
 ---
 
-## 本章延伸查阅与变种路标
+## 运动学与李群的延伸查阅与变种路标
 
 以下文献构成了现代机器人李群微积分与惯性流形融合的主线骨架（明确区分已发表文献与预印本，并标出各自改动的核心零件）：
 
@@ -127,4 +127,4 @@ $$
 5. **Shan et al. (2020, IROS / LIO-SAM, 已发表)** — *LIO-SAM: Tightly-coupled Lidar Inertial Odometry via Smoothing and Mapping*：在因子图非线性优化求解器中，把 Forster 流形 IMU 预积分残差与激光里程计/闭环因子放在同一复合状态流形上联合优化。
 6. **Hartley et al. (2020, IJRR / InEKF, 已发表)** — *Contact-aided invariant extended Kalman filtering for robot state estimation*：改动了状态群的构造零件，把旋转、位置、速度与足端接触点一起塞进扩展矩阵李群 $\mathrm{SE}_k(3)$，利用不变观测误差的对数线性特性消除了传统滤波中状态依赖的雅可比偏差。
 
-> 导航： [上一节：2.3 流形微积分与右雅可比](./03_perturbation_and_right_jacobian.md) | [全书目录](../../README.md) | [下一节：3.1 弹簧网络直觉：高斯-牛顿法与 LM 阻尼](../ch03_nonlinear_least_squares/01_spring_network_and_gauss_newton.md)
+> 导航： [上一节：2.3 流形微积分与右雅可比](./03_perturbation_and_right_jacobian.md) | [全书目录](../../README.md) | [下一节：2.5 统一观测函数](./05_unified_observations.md)

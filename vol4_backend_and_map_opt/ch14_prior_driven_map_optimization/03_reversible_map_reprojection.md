@@ -17,8 +17,8 @@
 在经典移动机器人导航栈（例如基于 2D/3D `Cartographer`、`AMCL` 或早期 `LIO-SAM` 的工程落地）中，工程师为了避免后端回环跳变直接震坏底层运动控制器，发明了一套沿用十余年的双层坐标系树：
 
 $$
-W\;(\texttt{map}) \;\xrightarrow{\;T_{\text{map}\leftarrow\text{odom}}\;}\; O\;(\texttt{odom}) \;\xrightarrow{\;T_{\text{odom}\leftarrow\text{base}}\;}\; I/L\;(\texttt{base}).
-\tag{14.18}
+W\;(\texttt{map}) \;\xleftarrow{\;T_{\text{map}\leftarrow\text{odom}}\;}\; O\;(\texttt{odom}) \;\xleftarrow{\;T_{\text{odom}\leftarrow\text{base}}\;}\; I/L\;(\texttt{base}).
+\tag{14.19}
 $$
 
 这套分工的运行机制十分直观：
@@ -26,7 +26,7 @@ $$
 2. **后端低频发布跳变补丁 `T_map_odom`**：每当后端 PGO 闭环算出当前最新全球一致位姿 $X_{\text{cur}}^*$ 后，并不去改写前端自己维护的局部地图，而是把“全局修正在外、局部累加在内”的差额全部打包进一个慢频更新的跳变补偿矩阵：
    $$
    T_{\text{map}\leftarrow\text{odom}} = X_{\text{cur}}^* \, \bigl(T_{\text{odom}\leftarrow\text{base}}\bigr)^{-1}.
-   \tag{14.19}
+   \tag{14.20}
    $$
    上层全局路径规划器只要查询复合变换 $T_{\text{map}\leftarrow\text{base}} = T_{\text{map}\leftarrow\text{odom}} T_{\text{odom}\leftarrow\text{base}}$，就能立刻拿到消除了累计漂移的全局坐标。
 

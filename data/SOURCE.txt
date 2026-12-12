@@ -1,0 +1,11 @@
+本书双目图的数值来源   Middlebury 2014 / Motorcycle
+Nera Nesic, Porter Westling, Xi Wang, York Kitajima, Greg Krathwohl and Daniel Scharstein, Middlebury College.
+Scharstein et al., High-Resolution Stereo Datasets with Subpixel-Accurate Ground Truth, GCPR 2014.
+https://vision.middlebury.edu/stereo/data/scenes2014/
+使用 scikit-image v0.21.0 随附的四分之一分辨率视差，保留原始数值。
+https://github.com/scikit-image/scikit-image/blob/v0.21.0/skimage/data/motorcycle_disp.npz
+Git blob SHA-1  53839175afeb6688a2b0d94897a374aebbbadaac
+软件包许可文本见 LICENSE-scikit-image.txt。数据集出处与署名如上。
+下采样版标定取自 https://scikit-image.org/docs/0.21.x/api/skimage.data.html#skimage.data.stereo_motorcycle
+像素坐标从零起。焦距 994.978 px，左主点 (311.193, 254.877) px，右主点横坐标比左多 31.086 px，基线 193.001 mm。
+仅用有限、校正后视差为正的样本。未获取真实跨时刻运动或 IMU。点云、重投影图和后续操作是教材的数值实验。

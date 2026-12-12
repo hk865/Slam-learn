@@ -38,11 +38,13 @@ $$
 d_k \sim \mathcal{N}\Bigl(0,\; C_k^Q + R_i C_k^P R_i^\top\Bigr).
 $$
 
-用最大似然估计（最小化马氏距离平方和）写下 GICP 的目标函数：
+GICP 选取马氏距离平方和作为配准代价
 
 $$
 \min_{R_i, p_i} \sum_{k=1}^K d_k^\top \Bigl( C_k^Q + R_i C_k^P R_i^\top \Bigr)^{-1} d_k.
 $$
+
+若严格按上述高斯模型写负对数似然，每项还含 $\tfrac12\log\det\Sigma_{d_k}(R_i)$，二次项也要乘 $\tfrac12$。联合协方差的行列式一般随旋转变化。若在单步更新中冻结它，这个对数项才可以作为常数略去。
 
 只需看两个极限情况，就能明白为什么它叫“广义 ICP”：
 
@@ -53,9 +55,9 @@ $$
    $$
    求逆后主特征项是 $\frac{1}{\epsilon} n_k n_k^\top$，于是目标函数在 $\epsilon \to 0$ 时以 $\frac{1}{\epsilon}(n_k^\top d_k)^2$ 主导——这正是点到面 ICP。
 
-而 GICP 最具优势的形态，是当两边都贴成扁平椭球时的**面到面（Plane-to-Plane）**模式：哪怕其中一侧局部点稍微稀疏导致该点所在圆盘略有倾斜，联合矩阵 $C_k^Q + R_i C_k^P R_i^\top$ 也会让垂直于双面共同法向的偏差受到高权重惩罚，而沿着公共切面方向容许自由滑动，同时自动软化了硬特征分类带来的信息损失。
+而 GICP 最具优势的形态，是当两边都贴成扁平椭球时的**面到面（Plane-to-Plane）**模式。若旋转后两面法向一致，联合矩阵 $C_k^Q + R_i C_k^P R_i^\top$ 在共同法向上方差很小，沿法向的偏差受到高权重惩罚，切向滑动则代价较小。若法向不一致，需重新考察协方差之和的主方向。
 
-> **正则化与退化掩盖的界限**：工程实现 GICP 时，不能直接拿原始秩亏或奇异的近邻协方差去求逆，常规做法是把最小特征值人为替换或钳位为 $\epsilon$（例如 $\epsilon = 10^{-3}$）。但近期前沿研究（如 LF-GICP, arXiv:2608.19522, 2026 预印本）指出：如果在体素 GICP 里加上过大的各向同性数值正则项 $\epsilon I_3$，会把原本扁平的墙面椭球膨胀成厚实的钝椭球，会在正规矩阵 $H$ 的切向人为引入额外的曲率，从而掩盖长走廊中的真实平移退化。“求解器防除零的数值稳定项”与“场景真实几何支持度”必须分开记账。
+> **正则化与退化掩盖的界限**：工程实现 GICP 时，不能直接拿原始秩亏或奇异的近邻协方差去求逆，常规做法是把最小特征值人为替换或钳位为 $\epsilon$（例如 $\epsilon = 10^{-3}$）。给联合协方差加上 $\epsilon I_3$，正特征值方向的权重由 $1/\lambda$ 降为 $1/(\lambda+\epsilon)$，法向相对切向的权重优势减弱。固定对应下，有限的切向权重也能使平移块满秩，掩盖长走廊中的几何退化。“求解器防除零的数值稳定项”与“场景真实几何支持度”必须分开记账。
 
 GICP 通过局部邻域点云构造了双侧表面协方差椭球；下一节将进一步追本溯源，从激光雷达底层的球坐标测量模型出发，定量刻画单个测量点自身的物理误差分布。
 
@@ -117,18 +119,18 @@ $$
 假定当前这一帧激光点的物理测距/测角误差与历史建立该地图面元时的误差近似独立，两侧误差方差直接相加，得到该标量残差的**物理期望总方差** $\Sigma_{r_{ik}} \in \mathbb{R}_{>0}$：
 
 $$
-\Sigma_{r_{ik}} = J_{\mathrm{plane}}\,\Sigma_{\mathrm{plane}}\,J_{\mathrm{plane}}^\top + n^\top R_i\,\Sigma_{p_k^L}\,R_i^\top n + \sigma_{\mathrm{model}}^2,
+\Sigma_{r_{ik}} = J_{\mathrm{plane}}\,\Sigma_{\pi}\,J_{\mathrm{plane}}^\top + n^\top R_i\,\Sigma_{p_k^L}\,R_i^\top n + \sigma_{\mathrm{model}}^2,
 $$
 
 其中 $\sigma_{\mathrm{model}}^2$ 可选地留作表面微观粗糙度或未建模曲率底噪。
 
-如果在前端迭代前，我们手里已经有一个来自惯导预测或上一帧外推的先验位姿及其 $6\times 6$ 边缘协方差 $P^- \in \mathbb{R}^{6\times 6}$，还可以利用 8.2 节推导的位姿雅可比 $J_{ik} \in \mathbb{R}^{1\times 6}$，进一步写出用于异常门控的**一阶预测创新方差**：
+如果在前端迭代前，我们手里已经有一个来自惯导预测或上一帧外推的先验位姿及其 $6\times 6$ 边缘协方差 $P^- \in \mathbb{R}^{6\times 6}$，还可以利用 8.2 节推导的位姿雅可比 $J_{ik} \in \mathbb{R}^{1\times 6}$，在预测误差与观测误差独立时，进一步写出用于异常门控的**一阶预测创新方差**：
 
 $$
 S_{ik} = \Sigma_{r_{ik}} + J_{ik} P^- J_{ik}^\top.
 $$
 
-在正式进入高斯-牛顿 / IEKF 求解器构建正规方程 $H = J^\top W J$ 时，注意**不能**把含有先验协方差 $P^-$ 的 $S_{ik}$ 再当作测量方差去加权（否则会将先验信息重复计算两遍），真正进入加权矩阵 $W = \operatorname{diag}(w_1, \dots, w_K)$ 的，是纯观测与地图误差方差的倒数（乘以可选鲁棒核权重 $w_{\rho,k}$）：
+在正式进入高斯-牛顿 / IEKF 求解器构建正规方程 $H = J^\top W J$ 时，注意**不能**把含有先验协方差 $P^-$ 的 $S_{ik}$ 再当作测量方差去加权（否则会将预测的不确定度又算进观测噪声，低估观测的权重），真正进入加权矩阵 $W = \operatorname{diag}(w_1, \dots, w_K)$ 的，是纯观测与地图误差方差的倒数（乘以可选鲁棒核权重 $w_{\rho,k}$）：
 
 $$
 w_k = \frac{w_{\rho, k}}{\Sigma_{r_{ik}}}.
@@ -136,7 +138,7 @@ $$
 
 $\Sigma_{r_{ik}}$ 方程带来了三方面自适应效果：
 1. **边缘外推自动减速**：第一项里 $J_{\mathrm{plane}}$ 的前三维正是点到面元中心的矢量 ${}^W p_k - q_0$。若将一个远离体素中心的新点匹配到尚未完全收敛（$\Sigma_{nn}$ 较大）的小平面上，面内杠杆臂会放大法向误差，使分母 $\Sigma_{r_{ik}}$ 增大，从而自动降低该点的权重，避免外推偏差影响位姿估计；
-2. **远距大斜角自动降权**：第二项 $n^\top R_i \Sigma_{p_k^L} R_i^\top n$ 把传感器 30 米处的横向测角误差投影到墙面法向，距离越远、掠射角越平，在法向上投影出的方差越大，信息权重越低；
+2. **远距大斜角自动降权**：第二项 $n^\top R_i \Sigma_{p_k^L} R_i^\top n$ 把传感器 30 米处的横向测角误差投影到墙面法向，在这个距离上，切向方差超过测距方差，越接近掠射，投影方差越大、权重越低。若距离仅为 5 米，两种方差的大小关系和这一角度趋势都会反转；
 3. **残差无量纲化**：白化后的残差 $r_{ik} / \sqrt{\Sigma_{r_{ik}}}$ 量纲统一为标准差倍数（无量纲），使不同距离、不同体素成熟度乃至多传感器联合观测得以在同一概率尺度下加权。
 
 至此，单条 Scan-to-Map 残差的物理权重已建立完毕；但下一节将指出，将这些权重直接填入对角矩阵时仍隐含着一个容易被忽略的独立性假设。
@@ -161,7 +163,7 @@ $\Sigma_{r_{ik}}$ 方程带来了三方面自适应效果：
 
 1. **[已发表]** K. S. Arun, T. S. Huang & S. D. Blostein, *Least-squares fitting of two 3-D point sets* (IEEE TPAMI 1987) —— 已知对应 3D 刚体变换的去质心、迹最大化、SVD 与 $\det(VU^\top)$ 反射修正奠基之作。
 2. **[已发表]** P. J. Besl & N. D. McKay, *A method for registration of 3-D shapes* (IEEE TPAMI 1992); Y. Chen & G. Medioni, *Object modelling by registration of multiple range images* (Image & Vision Computing 1992) —— 分别奠定经典点到点 ICP 与点到面 ICP 两条基础几何路线。
-3. **[已发表]** S. Bonnabel, M. Barczyk & F. Goulette, *On the covariance of ICP-based scan-matching techniques* (IEEE ACC 2014 / IEEE TAC 2016) —— 严格数学证明稀疏激光重采样如何产生切向伪曲率与不可交换极限（跨线假拉力）。
+3. [Bonnabel、Barczyk 与 Goulette（ACC 2016）](https://doi.org/10.1109/ACC.2016.7526532)，[预印本始于 2014 年](https://arxiv.org/abs/1410.7632)。论文分析重新匹配对 ICP 协方差估计的影响，§8.1 的周期线束计算是本书推演。
 4. **[已发表]** J. Zhang & S. Singh, *LOAM* (RSS 2014 / Auton. Robots 2017); Y. Pan et al., *MULLS: Versatile LiDAR SLAM via multi-metric linear least squares* (IEEE ICRA 2021) —— 分别代表单线束曲率特征筛选与基于多类三维几何（面/线/柱）联合最小二乘的工程范式。
 5. **[已发表]** P. Biber & W. Straßer, *NDT* (IEEE/RSJ IROS 2003); A. Segal, D. Haehnel & S. Thrun, *Generalized-ICP* (`GICP`, RSS 2009) —— 推动匹配从几何点对迈向局部高斯椭球与双侧协方差分布统一框架。
 6. **[已发表]** C. Yuan et al., *Efficient and probabilistic adaptive voxel mapping for accurate online LiDAR odometry* (`VoxelMap`, IEEE RA-L 2022) —— 将激光雷达原生球坐标测距/测角误差与平面协方差统一传播进 Scan-to-Map 残差权重的代表作。

@@ -1,4 +1,4 @@
-> 导航： [上一节：2.4 刚体与 IMU 连续时间运动学](../ch02_kinematics_and_lie_algebra/04_imu_kinematics_and_state_manifold.md) | [全书目录](../../README.md) | [下一节：3.2 信息矩阵、特征值与几何退化](./02_information_matrix_and_degeneracy.md)
+> 导航： [上一节：2.5 统一观测函数](../ch02_kinematics_and_lie_algebra/05_unified_observations.md) | [全书目录](../../README.md) | [下一节：3.2 信息矩阵、特征值与几何退化](./02_information_matrix_and_degeneracy.md)
 
 # 3.1 弹簧网络直觉：高斯-牛顿法与 LM 阻尼逐步推导
 
@@ -159,7 +159,7 @@ $$
 
 针对步长过大和退化方向步长失控这两个问题，1944 年 Levenberg 与 1963 年 Marquardt 给出了一个简单而有效的办法：既然担心步长超出一阶线性近似的可靠范围（**置信域**，Trust Region），就在弹簧网的每一个自由度上额外加一根把积木拉回原位的“虚拟地锚弹簧”，刚度为 $\lambda D$。
 
-于是，我们在局部二次近似目标 (3.4) 上加上一个惩罚步长过大的阻尼项 $\frac{1}{2}\lambda\,\delta x^\top D\,\delta x$（其中 $\lambda > 0$ 为阻尼因子，矩阵 $D$ 通常取单位阵 $I_n$ 或取 $H$ 对角元组成的尺度阵 $\operatorname{diag}(H)$，用于消除旋转弧度与平移米之间的量纲差异）。求导令零后，法方程变为 **Levenberg-Marquardt（LM）阻尼方程**：
+于是，我们在局部二次近似目标 (3.4) 上加上一个惩罚步长过大的阻尼项 $\frac{1}{2}\lambda\,\delta x^\top D\,\delta x$（其中 $\lambda > 0$ 为阻尼因子，矩阵 $D$ 通常取单位阵 $I_n$ 或取 $H$ 对角元组成的尺度阵 $\operatorname{diag}(H)$（若有零对角元，需加正下限），用于消除旋转弧度与平移米之间的量纲差异）。求导令零后，法方程变为 **Levenberg-Marquardt（LM）阻尼方程**：
 
 $$
 \bigl(H + \lambda D\bigr)\,\delta x = -g.
@@ -169,8 +169,8 @@ $$
 这一项 $+\lambda D$ 带来两个效果：
 1. 保证正定。只要 $D \succ 0$ 且 $\lambda > 0$，即使原信息矩阵 $H$ 有多个零特征值（严重几何退化），$H + \lambda D$ 也一定严格正定、可逆。退化方向上的 $\delta x$ 被地锚弹簧 $\lambda D$ 拉向零，不会失控。
 2. 在两种方法之间平滑过渡：
-   - 当 $\lambda \to 0$ 时，地锚撤掉，LM 退化为二阶收敛的高斯-牛顿法；
-   - 当 $\lambda \to \infty$ 时，$H$ 相对于 $\lambda D$ 可以忽略，解变成 $\delta x \approx -\frac{1}{\lambda} D^{-1} g$，即退化为步长很短、但始终沿负梯度方向下降的**最速下降法**。
+   - 当 $\lambda \to 0$ 时，若 $H$ 正定，地锚撤掉后得到高斯-牛顿步。在解处残差为零、雅可比满列秩且足够光滑时才有通常的局部二阶收敛保证；
+   - 当 $\lambda \to \infty$ 时，$H$ 相对于 $\lambda D$ 可以忽略，解变成 $\delta x \approx -\frac{1}{\lambda} D^{-1} g$，即沿预条件负梯度迈出短步。$D=I$ 时得到通常的**最速下降方向**。
 
 每一步的 $\lambda$ 应取多大？固定一个常数并不合适，需要比较“实际下降量”与“线性模型预测的下降量”是否一致。这就引出 LM 算法的核心量——**增益比（置信域缩放因子）$\rho_{\text{gain}}$**：
 
@@ -179,16 +179,16 @@ $$
 \tag{3.7}
 $$
 
-分母 $\tilde{F}(0) - \tilde{F}(\delta x)$ 是线性弹簧模型预测的势能下降量。利用式 (3.4) 和法方程 $(H+\lambda D)\delta x = -g$，可以把分母化简为一个恒大于零的紧凑形式：
+分母 $\tilde{F}(0) - \tilde{F}(\delta x)$ 是线性弹簧模型预测的势能下降量。利用式 (3.4) 和法方程 $(H+\lambda D)\delta x = -g$，当 $D$ 正定、步长非零时，分母可化为以下正值：
 
 $$
 \tilde{F}(0) - \tilde{F}(\delta x) = -g^\top \delta x - \frac{1}{2}\delta x^\top H \delta x = \frac{1}{2}\delta x^\top \bigl(\lambda D \delta x - g\bigr) > 0.
 $$
 
 分子 $F(\hat{x}) - F(\hat{x}\boxplus \delta x)$ 则是迈出这一步后、用真实的非线性残差重新计算得到的实际势能下降量。比较两者，求解器按如下规则决策：
-- 若 $\rho_{\text{gain}} > 0$（最好接近 $1$，比如 $>0.25$）：说明一阶线性近似在当前步长范围内可靠，势能确实按模型预测下降。此时接受这次更新 $\hat{x} \leftarrow \hat{x}\boxplus\delta x$，并减小阻尼 $\lambda$（如 $\lambda \leftarrow \lambda \cdot \max(\frac{1}{3}, 1-(2\rho_{\text{gain}}-1)^3)$ 或直接乘以因子 $0.3$），使下一步更接近收敛更快的高斯-牛顿法。
+- 若 $\rho_{\text{gain}} > 0$（最好接近 $1$，比如 $>0.25$）：说明一阶线性近似在当前步长范围内可靠，势能确实按模型预测下降。此时接受这次更新 $\hat{x} \leftarrow \hat{x}\boxplus\delta x$，并根据增益比调整阻尼 $\lambda$（如 $\lambda \leftarrow \lambda \cdot \max(\frac{1}{3}, 1-(2\rho_{\text{gain}}-1)^3)$ ）。这条规则在增益比大于 $0.5$ 时减小阻尼，小于 $0.5$ 时增大阻尼。
 - 若 $\rho_{\text{gain}} \le 0$：说明线性模型的预测与实际不符——真实的非线性函数在这个方向上已经上翘，迈过去后总势能反而上升。此时拒绝更新，保持 $\hat{x}$ 不变，同时增大阻尼 $\lambda$（如 $\lambda \leftarrow 2\lambda$ 并成倍放大惩罚），收缩置信域半径，用更短、更接近梯度方向的试探步再试一次。
 
 到这里，非线性最小二乘求解器的完整流程已经走通：用弹簧网建立势能目标，在流形切空间做泰勒展开推导出 $H\delta x = -g$，再用 $\lambda D$ 与 $\rho_{\text{gain}}$ 控制非线性发散与奇异解。下一节将分析信息矩阵 $H = J^\top W J$ 本身，说明它的特征值与特征向量如何揭示“走廊退化”，以及如何借助它做变量消元。
 
-> 导航： [上一节：2.4 刚体与 IMU 连续时间运动学](../ch02_kinematics_and_lie_algebra/04_imu_kinematics_and_state_manifold.md) | [全书目录](../../README.md) | [下一节：3.2 信息矩阵、特征值与几何退化](./02_information_matrix_and_degeneracy.md)
+> 导航： [上一节：2.5 统一观测函数](../ch02_kinematics_and_lie_algebra/05_unified_observations.md) | [全书目录](../../README.md) | [下一节：3.2 信息矩阵、特征值与几何退化](./02_information_matrix_and_degeneracy.md)

@@ -15,7 +15,7 @@
 
 由 4.1 节的推导可知，卡尔曼更新步等价于结合先验分布与当前帧观测的带先验最小二乘问题。
 
-在当前激光帧到达的时刻，IMU 递推已经给了我们一组先验分布：中心在名义态 $\hat{x}^-$，先验误差协方差为 $P^- \in \mathbb{R}^{18\times 18}$。把所有 $m$ 个激光点到面观测打包成向量残差 $h(x) - z \in \mathbb{R}^m$，噪声协方差为 $R \in \mathbb{R}^{m\times m}$。于是，在流形上寻找当前帧真正最优后验状态 $x$ 的最大后验（MAP）目标函数是：
+在当前激光帧到达的时刻，IMU 递推已经给了我们一组先验分布：中心在名义态 $\hat{x}^-$，先验误差协方差为 $P^- \in \mathbb{R}^{18\times 18}$。以下假设先验误差与观测噪声独立，两者协方差均正定。把所有 $m$ 个激光点到面观测打包成向量残差 $h(x) - z \in \mathbb{R}^m$，噪声协方差为 $R \in \mathbb{R}^{m\times m}$。于是，在流形上寻找当前帧真正最优后验状态 $x$ 的最大后验（MAP）目标函数是：
 
 $$
 \min_{x}\; F(x) = \frac{1}{2} \bigl\| x \boxminus \hat{x}^- \bigr\|_{P^-}^2 + \frac{1}{2} \bigl\| h(x) - z \bigr\|_{R}^2.
@@ -28,7 +28,7 @@ $$
 
 ### 1. 观测残差的线性化（在当前点 $\hat{x}^{(\kappa)}$ 重算）
 
-令当前点残差记作 $r_\kappa \triangleq h(\hat{x}^{(\kappa)}) - z \in \mathbb{R}^m$，当前点的观测雅可比记作 $H_\kappa \triangleq \left.\frac{\partial h(\hat{x}^{(\kappa)} \boxplus \delta x)}{\partial \delta x}\right|_{\delta x = 0} \in \mathbb{R}^{m\times 18}$，则：
+令当前点残差记作 $r_\kappa \triangleq h(\hat{x}^{(\kappa)}) - z \in \mathbb{R}^m$，把这一轮固定的观测协方差记作 $R_\kappa$，当前点的观测雅可比记作 $H_\kappa \triangleq \left.\frac{\partial h(\hat{x}^{(\kappa)} \boxplus \delta x)}{\partial \delta x}\right|_{\delta x = 0} \in \mathbb{R}^{m\times 18}$，则：
 
 $$
 h(\hat{x}^{(\kappa)} \boxplus \delta x) - z \approx r_\kappa + H_\kappa\, \delta x.
@@ -97,9 +97,9 @@ $$
 观察式 (4.29) 的结构，可以得出三点性质：
 - **第 $0$ 次迭代（$\kappa = 0$）**：$\hat{x}^{(0)} = \hat{x}^-$，$\Delta x_0 = 0$，$J_0 = I_{18}$，式 (4.29) 自动退化为 $\delta x^{(1)} = K_0(z - h(\hat{x}^-))$，即上一节的标准单步 ESKF。
 - **第 $1, 2, \dots$ 次迭代**：系统并不抛弃先验中心 $\hat{x}^-$，而是通过 $-J_\kappa^{-1}\Delta x_\kappa$ 保持与 $\hat{x}^-$ 的先验约束，同时在更新后的位置 $\hat{x}^{(\kappa)}$ 上重新搜索点云近邻、重新计算雅可比 $H_\kappa$，再迈出下一记高斯-牛顿步，直到 $\|\delta x^{(\kappa+1)}\|$ 收敛。
-- **收敛之后**：一旦收敛，用最后一步的 $\tilde{P}_\kappa$ 和 $H_\kappa$ 直接更新出后验协方差 $P^+ = (I_{18} - K_\kappa H_\kappa)\,\tilde{P}_\kappa$，此时协方差已经在最终收敛位置 $\hat{x}^+$ 的切空间里了（$\tilde{P}_\kappa$ 本身已含切空间投影）。
+- **收敛之后**：若在最终位置 $\hat{x}^+$ 重新线性化，用原先验得到 $P^+ \approx (I_{18}-K_\kappa H_\kappa)\tilde{P}_\kappa$。若沿用最后一次注入之前的线性化结果，协方差仍在旧切空间，需按式 (4.24) 用最后一步增量重置。每轮都用同一份 $P^-$，避免把同一帧观测重复计权。
 
-由此得到本节的核心结论：**ESIKF 的每一轮迭代更新，在代数上等价于流形上带先验信息矩阵 $(P^-)^{-1}$ 的高斯-牛顿法**。这一迭代机制消除了单步线性化误差与近邻错配的影响。
+由此得到本节的核心结论：**ESIKF 的每一轮迭代更新，在代数上等价于流形上带先验信息矩阵 $(P^-)^{-1}$ 的高斯-牛顿法**。这种等价性针对同一轮的固定对应和权重。迭代可以减轻线性化误差，仍可能收敛到错配的局部极小值。
 
 ---
 
@@ -119,7 +119,7 @@ K_\kappa^{\text{info}} = \bigl(\tilde{P}_\kappa^{-1} + H_\kappa^\top R_\kappa^{-
 \tag{4.31}
 $$
 
-在式 (4.31) 中，需要求逆的矩阵 $\tilde{P}_\kappa^{-1} + H_\kappa^\top R_\kappa^{-1} H_\kappa$ 维度固定为 $18 \times 18$，即无论一帧包含多少观测点，求逆规模始终保持在 $18 \times 18$。同时，由于各激光点的测量噪声相互独立，$R_\kappa = \operatorname{diag}(\sigma_1^2, \dots, \sigma_m^2)$ 为对角矩阵，计算 $R_\kappa^{-1}$ 只需对对角元素逐个取倒数，复杂度仅为 $O(m)$。
+在式 (4.31) 中，需要求逆的矩阵 $\tilde{P}_\kappa^{-1} + H_\kappa^\top R_\kappa^{-1} H_\kappa$ 维度固定为 $18 \times 18$，即无论一帧包含多少观测点，求逆规模始终保持在 $18 \times 18$。同时，若各激光残差的噪声相互独立，$R_\kappa = \operatorname{diag}(\sigma_1^2, \dots, \sigma_m^2)$ 为对角矩阵，计算 $R_\kappa^{-1}$ 只需对对角元素逐个取倒数，复杂度仅为 $O(m)$。
 
 下面给出式 (4.30) 中的 $K_\kappa$ 与式 (4.31) 中的 $K_\kappa^{\text{info}}$ 相等的代数证明，并引出 Woodbury 矩阵求逆引理。
 
@@ -146,7 +146,7 @@ $$
 
 ### 2. 第二步：用 Woodbury 恒等式化简后验协方差
 
-更广义地，对任意可逆矩阵 $A \in \mathbb{R}^{d\times d}$、$C \in \mathbb{R}^{m\times m}$ 与匹配矩阵 $U, V$，经典的 **Woodbury 矩阵求逆引理（Matrix Inversion Lemma）** 指出：
+更广义地，对任意可逆矩阵 $A \in \mathbb{R}^{d\times d}$、$C \in \mathbb{R}^{m\times m}$ 与匹配矩阵 $U, V$，当 $A+UCV$ 也可逆时，经典的 **Woodbury 矩阵求逆引理（Matrix Inversion Lemma）** 指出：
 
 $$
 (A + U C V)^{-1} = A^{-1} - A^{-1} U \bigl(C^{-1} + V A^{-1} U\bigr)^{-1} V A^{-1}.
@@ -162,7 +162,7 @@ $$
 \tag{4.34}
 $$
 
-对照式 (4.32) 和式 (4.34) 可知，左边的 $\bigl(\tilde{P}_\kappa^{-1} + H_\kappa^\top R_\kappa^{-1} H_\kappa\bigr)^{-1}$ 即为后验协方差 $P^+$。在 FAST-LIO（Xu & Zhang, 2021）中，作者正是将传统卡尔曼增益从式 (4.30) 改写为等效的式 (4.31)（并在源码中实现为对 $(H^\top R^{-1} H + \tilde{P}^{-1})$ 求逆）：
+对照式 (4.32) 和式 (4.34) 可知，左边的 $\bigl(\tilde{P}_\kappa^{-1} + H_\kappa^\top R_\kappa^{-1} H_\kappa\bigr)^{-1}$ 即为本轮线性化点切空间里的后验协方差近似。在 FAST-LIO（Xu & Zhang, 2021）中，作者正是将传统卡尔曼增益从式 (4.30) 改写为等效的式 (4.31)（并在源码中实现为对 $(H^\top R^{-1} H + \tilde{P}^{-1})$ 求逆）：
 - 传统形式需要计算和求逆 $m \times m$ 矩阵，耗时随点数按立方 $O(m^3)$ 增长；
 - 经 Woodbury 降维后，计算 $H_\kappa^\top R_\kappa^{-1} H_\kappa$ 的复杂度为 $O(m \cdot 18^2)$，随后对 $18 \times 18$ 信息矩阵求逆的复杂度为与点数无关的常数 $O(18^3)$。当 $m = 2000$ 时，单步求逆运算量从约 $8\times 10^9$ 次降至约 $6\times 10^5$ 次，降低了四个数量级，使高频稠密点云直接配准的 LiDAR-Inertial 里程计能够在机载 CPU 上以百赫兹级频率实时运行。
 

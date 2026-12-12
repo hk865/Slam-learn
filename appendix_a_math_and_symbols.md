@@ -2,7 +2,7 @@
 
 > 导航： [18.3 全书收束](./vol5_unified_extensions/ch18_calibration_evaluation_and_outlook/03_unified_synthesis_and_open_problems.md) | [全书目录](./README.md) | [附录 B：两级论文主线与延伸路标](./appendix_b_backbone_papers.md)
 
-五卷 18 章 58 节共用本附录定义的坐标系、李群流形算子、滤波与因子图变量以及地图特征记号，以保证各章的数学语言一致。阅读任意一节时若需要核对维度或导数恒等式，可回查此处。
+五卷 18 章 59 节共用本附录定义的坐标系、李群流形算子、滤波与因子图变量以及地图特征记号，以保证各章的数学语言一致。阅读任意一节时若需要核对维度或导数恒等式，可回查此处。
 
 ---
 
@@ -71,7 +71,11 @@
 
 4. **双位姿相对误差及其雅可比**：对于位姿图残差 $r_{ij} = \log\!\left(T_{ij}^{-1} X_i^{-1} X_j\right)^\vee$，利用 $\mathrm{Ad}$ 搬运与 $J_r^{-1}(r_{ij})$ 可写为：
 
-   $$J_{X_j} = J_r^{-1}(r_{ij}) \in \mathbb{R}^{6\times 6}, \qquad J_{X_i} = -J_r^{-1}(r_{ij})\,\mathrm{Ad}_{\exp(-r_{ij}^\wedge)\,T_{ij}^{-1} \text{（或按 } X_j^{-1}X_i \text{ 化简后为 } -\mathrm{Ad}_{X_j^{-1}X_i}\text{）}}$$
+   先按本附录 $[\rho,\phi]$ 排列，令 $X_k^+=X_k\exp(\delta\xi_k^\wedge)$，两端都施加完整的右扰动。记 $D=J_{r,\mathrm{SE}(3)}^{-1}(r_{ij})$，在对数映射光滑处有
+
+   $$J_{X_j}=D,\qquad J_{X_i}=-D\,\mathrm{Ad}_{X_j^{-1}X_i}.$$
+
+   若优化器采用 §2.4 的 $[\delta\phi_k,\delta p_{W,k}]$ 顺序，平移直接在世界系相加，先将增量映成 $[R_k^\top\delta p_{W,k},\delta\phi_k]$，再乘上式的雅可比。若同时交换残差分量的排列，残差、雅可比行及协方差行列须同步换序。
 
 以上恒等式给出了残差对流形状态的导数。下一节统一把这些导数组装进优化器时用到的矩阵与统计量记号。
 
